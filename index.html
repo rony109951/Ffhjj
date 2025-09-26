@@ -1,0 +1,167 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>تعديل الصور 🍌</title>
+<style>
+  body, html {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    font-family: Arial, sans-serif;
+    color: #fff;
+    position: relative;
+    overflow: hidden;
+  }
+  video#bg {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    min-width: 100%;
+    min-height: 100%;
+    z-index: -1;
+    object-fit: cover;
+    filter: brightness(0.6);
+  }
+  .container {
+    position: relative;
+    z-index: 1;
+    padding: 20px;
+    max-width: 600px;
+    margin: 50px auto;
+    background: rgba(0,0,0,0.5);
+    border-radius: 15px;
+  }
+  input, textarea, button {
+    width: 100%;
+    padding: 12px;
+    margin: 10px 0;
+    border-radius: 8px;
+    border: none;
+    font-size: 16px;
+  }
+  button {
+    background-color: #ff5722;
+    color: #fff;
+    cursor: pointer;
+  }
+  button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+  #loader {
+    display: none;
+    border: 6px solid #f3f3f3;
+    border-top: 6px solid #ff5722;
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    animation: spin 1s linear infinite;
+    margin: 10px auto;
+  }
+  @keyframes spin {
+    0% { transform: rotate(0deg);}
+    100% { transform: rotate(360deg);}
+  }
+  img#result {
+    max-width: 100%;
+    display: none;
+    margin-top: 15px;
+    border-radius: 10px;
+  }
+</style>
+</head>
+<body>
+<video autoplay muted loop id="bg">
+  <source src="rtt.mp4" type="video/mp4">
+</video>
+
+<div class="container">
+  <h2>تعديل الصور باستخدام Nano Banana 🍌</h2>
+  <input type="file" id="imageInput" accept="image/*">
+  <textarea id="promptInput" placeholder="اكتب الوصف هنا..."></textarea>
+  <button id="editBtn">تعديل الصورة</button>
+  <div id="loader"></div>
+  <img id="result" src="">
+</div>
+
+<script>
+const editBtn = document.getElementById("editBtn");
+const loader = document.getElementById("loader");
+const resultImg = document.getElementById("result");
+
+editBtn.addEventListener("click", async () => {
+  const fileInput = document.getElementById("imageInput");
+  const prompt = document.getElementById("promptInput").value;
+
+  if(fileInput.files.length === 0) {
+    alert("⚠️ من فضلك ارفع صورة أولاً!");
+    return;
+  }
+  if(prompt.trim() === "") {
+    alert("⚠️ اكتب الوصف أولاً!");
+    return;
+  }
+
+  const file = fileInput.files[0];
+
+  // تحويل الصورة إلى Base64
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const base64Image = reader.result.split(",")[1];
+
+    loader.style.display = "block";
+    resultImg.style.display = "none";
+    editBtn.disabled = true;
+
+    try {
+      // إرسال للصورة و الوصف للـ API
+      let response = await fetch("https://a1d.ai/api/nano-banana/edit", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          "prompt": prompt,
+          "images": [base64Image],
+          "enable_base64_output": true
+        })
+      });
+      let data = await response.json();
+      const taskId = data.data.id;
+
+      // متابعة الحالة
+      let outputUrl = null;
+      for(let i=0; i<20; i++){
+        await new Promise(r => setTimeout(r,5000));
+        let statusRes = await fetch(`https://a1d.ai/api/nano-banana/status?id=${taskId}`);
+        let statusData = await statusRes.json();
+        if(statusData.data.outputs && statusData.data.outputs.length > 0){
+          outputUrl = statusData.data.outputs[0];
+          break;
+        }
+      }
+
+      if(outputUrl){
+        resultImg.src = outputUrl;
+        resultImg.style.display = "block";
+      } else {
+        alert("⚠️ فشل تعديل الصورة.");
+      }
+
+    } catch(e){
+      console.error(e);
+      alert("⚠️ حدث خطأ أثناء تعديل الصورة.");
+    }
+
+    loader.style.display = "none";
+    editBtn.disabled = false;
+  };
+
+  reader.readAsDataURL(file);
+});
+</script>
+</body>
+</html>
